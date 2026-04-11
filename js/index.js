@@ -29,8 +29,8 @@ var vm = new Vue({
         // 从Cookie中获取并保存用户名，用于页面显示
         this.username = getCookie('username');
 
-        // 调用方法获取购物车数据
-        this.get_cart()
+        // 调用方法获取购物车数据（如果后端未启动，暂时注释）
+        // this.get_cart()
     },
     
     methods: {
