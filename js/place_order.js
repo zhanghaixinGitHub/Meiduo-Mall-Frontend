@@ -42,6 +42,10 @@ var vm = new Vue({
                 this.freight = response.data.context.freight;
                 // 保存收货地址列表
                 this.addresses = response.data.context.addresses;
+                // 默认选中第一个地址，避免地址ID为0导致后端校验失败
+                if (this.addresses.length > 0) {
+                    this.nowsite = this.addresses[0].id;
+                }
                 
                 // 初始化总数量和总金额
                 this.total_count = 0;
@@ -101,6 +105,14 @@ var vm = new Vue({
          * 提交成功后跳转到订单成功页面，并传递订单ID、金额、支付方式等参数
          */
         on_order_submit: function(){
+            if (this.order_submitting) {
+                return;
+            }
+            if (!this.nowsite) {
+                alert('请选择收货地址');
+                return;
+            }
+            this.order_submitting = true;
             var url = this.host+'/orders/commit/'
             
             // 发送POST请求提交订单
@@ -119,16 +131,16 @@ var vm = new Vue({
                         location.href = '/order_success.html?order_id='+response.data.order_id
                             +'&amount='+this.payment_amount
                             +'&pay='+this.pay_method;
-                    } 
-                    // 订单提交失败处理
-                    else if (response.data.code == 400){
-                        alert(response.data.errmsg) // 显示错误信息
+                    } else {
+                        this.order_submitting = false;
+                        alert(response.data.errmsg || '下单失败，请稍后重试');
                     }
+                    // 订单提交失败处理
                 })
                 .catch(error => {
                     // 请求失败处理
                     this.order_submitting = false; // 重置提交标志
-                    alert(error); // 显示错误信息
+                    alert((error.response && error.response.data && error.response.data.errmsg) || '下单请求失败'); // 显示错误信息
                 })
         }
     }
