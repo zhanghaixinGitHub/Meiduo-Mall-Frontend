@@ -149,10 +149,20 @@ var vm = new Vue({
          * 例如：/goods/1.html 将提取出 sku_id = '1'
          */
         get_sku_id: function(){
-            var re = /^\/goods\/(\d+).html$/;
-            // document.location.pathname 获取URL的路径部分
-            // match(re)[1] 提取正则表达式第一个捕获组的内容
-            this.sku_id = document.location.pathname.match(re)[1];
+            // 兼容多种访问方式：
+            // 1) /goods/2.html
+            // 2) /front_end_pc/goods/2.html
+            // 3) 其他包含 “数字.html” 的路径
+            var pathname = document.location.pathname || '';
+            var match = pathname.match(/\/(\d+)\.html$/);
+            if (match && match[1]) {
+                this.sku_id = match[1];
+                return;
+            }
+
+            // 如果仍然无法识别SKU，给出明确提示，避免后续请求静默失败
+            console.log('DetailPage.get_sku_id >>> 无法从URL解析商品ID, pathname=' + pathname);
+            this.sku_id = '';
         },
         
         /**
@@ -181,6 +191,10 @@ var vm = new Vue({
          * 添加成功后更新购物车总数量并提示用户
          */
         add_cart: function(){
+            if (!this.sku_id) {
+                alert('未识别到商品ID，无法加入购物车');
+                return;
+            }
             var url = this.host + '/carts/'
             axios.post(url, {
                     sku_id: parseInt(this.sku_id), // SKU ID需要转换为整数
@@ -190,13 +204,20 @@ var vm = new Vue({
                     withCredentials: true // 携带cookie进行身份验证
                 })
                 .then(response => {
-                    alert('添加购物车成功');
-                    // 更新购物车总数量
-                    this.cart_total_count += response.data.count;
+                    // 后端业务码校验，避免接口异常时误提示成功
+                    if (response.data && response.data.code === 0) {
+                        alert('添加购物车成功');
+                        // 当前后端不返回count时，采用已选数量兜底累加
+                        var addedCount = Number(this.sku_count) || 1;
+                        this.cart_total_count += addedCount;
+                    } else {
+                        alert((response.data && response.data.errmsg) || '添加购物车失败');
+                    }
                 })
                 .catch(error => {
-                    // 请求失败时打印错误信息
-                    console.log(error);
+                    // 请求失败时打印错误信息并反馈到界面
+                    console.log('DetailPage.add_cart >>> 请求失败', error);
+                    alert('添加购物车失败，请检查后端服务是否启动');
                 })
         },
         
@@ -207,7 +228,8 @@ var vm = new Vue({
          * 计算购物车商品总数量
          */
        get_cart(){
-        let url = this.host + '/carts/simple/';
+        // 当前后端仅提供 /carts/，这里统一改为标准购物车查询接口
+        let url = this.host + '/carts/';
         axios.get(url, {
             responseType: 'json',
             withCredentials:true, // 携带cookie进行身份验证
